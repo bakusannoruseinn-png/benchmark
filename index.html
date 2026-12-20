@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OVERLOAD: BENCHMARK ENGINE [FULL EDITION 4.00x]</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #05070c;
+      color: #e6edf7;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    #canvas-wrap { position: fixed; inset: 0; }
+
+    /* 左上 HUD + フレームタイムグラフ */
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 10;
+      width: 260px;
+      background: rgba(8, 12, 22, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.45);
+    }
+    .hud-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #38bdf8;
+      margin-bottom: 6px;
+    }
+    .hud-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 10px;
+      margin-bottom: 8px;
+    }
+    .hud-stat span { color: #94a3b8; font-size: 11px; }
+    .hud-stat strong { display: block; font-size: 15px; color: #f8fafc; font-variant-numeric: tabular-nums; }
+    #fps-val.good { color: #4ade80; }
+    #fps-val.warn { color: #facc15; }
+    #fps-val.bad  { color: #f87171; }
+    #res-val { font-size: 11px !important; color: #cbd5e1 !important; margin-top: 2px; }
+    #graph {
+      width: 100%;
+      height: 56px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px;
+      display: block;
+    }
+
+    /* 右側 コントロールパネル */
+    #panel {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 10;
+      width: 300px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+      background: rgba(8, 12, 22, 0.85);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.45);
+    }
+    #panel h2 {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      color: #f8fafc;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .row { margin-bottom: 10px; }
+    .row label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      color: #cbd5e1;
+    }
+    .val { color: #38bdf8; font-weight: 700; font-variant-numeric: tabular-nums; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    select {
+      width: 100%;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+    .hint {
+      font-size: 10px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.15s, transform 0.08s;
+    }
+    button:hover { background: #334155; }
+    button:active { transform: scale(0.97); }
+    button.nuke {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, #991b1b, #dc2626);
+      border-color: #f87171;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      padding: 10px;
+    }
+    button.nuke:hover {
+      background: linear-gradient(135deg, #b91c1c, #ef4444);
+    }
+
+    /* 下部操作ガイド */
+    #bottom-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: rgba(8, 12, 22, 0.72);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 11px;
+      color: #cbd5e1;
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+  </style>
+
+  <!-- Three.js & OrbitControls Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- 左上 HUD -->
+  <div id="hud">
+    <div class="hud-title">OVERLOAD: BENCHMARK ENGINE</div>
+    <div class="hud-grid">
+      <div class="hud-stat">
+        <span>FPS</span>
+        <strong id="fps-val" class="good">--</strong>
+      </div>
+      <div class="hud-stat">
+        <span>FRAME TIME</span>
+        <strong id="ms-val">-- ms</strong>
+      </div>
+    </div>
+    <div class="hud-stat" style="margin-bottom:8px;">
+      <span>RENDER RESOLUTION</span>
+      <strong id="res-val">- × - px</strong>
+    </div>
+    <canvas id="graph" width="232" height="56"></canvas>
+  </div>
+
+  <!-- 右側 コントロールパネル -->
+  <div id="panel">
+    <h2>負荷コントロール (STRESS CONTROLS)</h2>
+
+    <div class="row">
+      <label><span>解像度スケール</span><span class="val" id="scale-val">1.00x</span></label>
+      <input id="scale" type="range" min="0.5" max="4.0" step="0.25" value="1.0" />
+      <div class="hint" id="scale-res-hint">描画解像度: -</div>
+    </div>
+
+    <div class="row">
+      <label><span>影の品質 (Shadow Map)</span><span class="val" id="shadow-val">2048</span></label>
+      <select id="shadow">
+        <option value="512">512 × 512 (軽量)</option>
+        <option value="1024">1024 × 1024 (標準)</option>
+        <option value="2048" selected>2048 × 2048 (高画質)</option>
+        <option value="4096">4096 × 4096 (極限)</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label><span>動的ライト数</span><span class="val" id="light-val">6</span></label>
+      <input id="lights" type="range" min="0" max="24" step="1" value="6" />
+    </div>
+
+    <div class="row">
+      <label><span>半透明パーティクル</span><span class="val" id="part-val">5000</span></label>
+      <input id="particles" type="range" min="500" max="40000" step="500" value="5000" />
+    </div>
+
+    <div class="row">
+      <label><span>物理演算キューブ</span><span class="val" id="cube-val">160</span></label>
+      <input id="cubes" type="range" min="20" max="1000" step="20" value="160" />
+    </div>
+
+    <div class="row">
+      <label><span>自律AI群衆</span><span class="val" id="agent-val">80</span></label>
+      <input id="agents" type="range" min="0" max="400" step="10" value="80" />
+    </div>
+
+    <div class="btns">
+      <button id="blast">衝撃波 (Space)</button>
+      <button id="reset-cam">視点リセット</button>
+      <button id="toggle-auto">自動回転: ON</button>
+      <button id="reset-all">標準に戻す</button>
+      <button id="nuke" class="nuke">⚠ NUKE / 限界突破 (4.00x)</button>
+    </div>
+  </div>
+
+  <div id="bottom-bar">
+    ドラッグ: 視点回転 ／ スクロール: ズーム ／ Spaceキー: 大爆発（衝撃波）
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    // ---------- 基本セットアップ ----------
+    const wrap = document.getElementById("canvas-wrap");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x05070c);
+    scene.fog = new THREE.FogExp2(0x05070c, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 250);
+    camera.position.set(16, 12, 18);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: "high-performance"
+    });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    wrap.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.65;
+    controls.target.set(0, 2, 0);
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    controls.minDistance = 4;
+    controls.maxDistance = 65;
+
+    // ---------- ライティング ----------
+    const ambient = new THREE.AmbientLight(0x334155, 0.9);
+    scene.add(ambient);
+
+    const dirLight = new THREE.DirectionalLight(0xe0f2fe, 2.4);
+    dirLight.position.set(18, 28, 16);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 90;
+    const d = 26;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    // 動的ポイントライト群（最大24灯）
+    const MAX_LIGHTS = 24;
+    const lightGroup = new THREE.Group();
+    scene.add(lightGroup);
+    const dynamicLights = [];
+    const lightOrbs = [];
+    const orbGeo = new THREE.SphereGeometry(0.28, 12, 12);
+
+    for (let i = 0; i < MAX_LIGHTS; i++) {
+      const hue = i / MAX_LIGHTS;
+      const color = new THREE.Color().setHSL(hue, 0.95, 0.6);
+      const pl = new THREE.PointLight(color, 18, 22, 1.5);
+      pl.visible = i < 6;
+
+      const orbMat = new THREE.MeshBasicMaterial({ color });
+      const orb = new THREE.Mesh(orbGeo, orbMat);
+      orb.visible = i < 6;
+
+      lightGroup.add(pl);
+      lightGroup.add(orb);
+      dynamicLights.push({
+        light: pl,
+        orb,
+        angle: (i / MAX_LIGHTS) * Math.PI * 2,
+        radius: 6 + (i % 5) * 2.8,
+        speed: 0.4 + (i % 4) * 0.25,
+        height: 2.5 + (i % 6) * 1.4
+      });
+    }
+
+    // ---------- 反射フロア & 中央モニュメント ----------
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x0c1322,
+      metalness: 0.78,
+      roughness: 0.22
+    });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(80, 40, 0x38bdf8, 0x1e293b);
+    grid.position.y = 0.01;
+    scene.add(grid);
+
+    const coreGeo = new THREE.TorusKnotGeometry(1.6, 0.48, 180, 28);
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.55,
+      metalness: 0.85,
+      roughness: 0.15
+    });
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    coreMesh.position.set(0, 4.2, 0);
+    coreMesh.castShadow = true;
+    coreMesh.receiveShadow = true;
+    scene.add(coreMesh);
+
+    // 衝撃波リング
+    const ringGeo = new THREE.RingGeometry(0.8, 1.35, 64);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0
+    });
+    const shockRing = new THREE.Mesh(ringGeo, ringMat);
+    shockRing.rotation.x = -Math.PI / 2;
+    shockRing.position.y = 0.08;
+    scene.add(shockRing);
+    let shockTime = -1;
+
+    // ---------- 物理演算キューブ (InstancedMesh) ----------
+    const MAX_CUBES = 1000;
+    const cubeGeo = new THREE.BoxGeometry(0.75, 0.75, 0.75);
+    const cubeMat = new THREE.MeshStandardMaterial({
+      color: 0x60a5fa,
+      metalness: 0.35,
+      roughness: 0.32
+    });
+    const cubes = new THREE.InstancedMesh(cubeGeo, cubeMat, MAX_CUBES);
+    cubes.castShadow = true;
+    cubes.receiveShadow = true;
+    scene.add(cubes);
+
+    const cubePos = [];
+    const cubeVel = [];
+    const cubeRot = [];
+    const colorTmp = new THREE.Color();
+
+    for (let i = 0; i < MAX_CUBES; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 3.5 + Math.random() * 14;
+      cubePos.push(new THREE.Vector3(Math.cos(a) * r, 0.8 + Math.random() * 12, Math.sin(a) * r));
+      cubeVel.push(new THREE.Vector3());
+      cubeRot.push(new THREE.Vector3(Math.random() * 3, Math.random() * 3, Math.random() * 3));
+      colorTmp.setHSL(0.55 + (i % 40) * 0.008, 0.8, 0.58);
+      cubes.setColorAt(i, colorTmp);
+    }
+    cubes.instanceColor.needsUpdate = true;
+
+    // ---------- 半透明パーティクル (オーバードロー負荷) ----------
+    const MAX_PARTICLES = 40000;
+    const pPositions = new Float32Array(MAX_PARTICLES * 3);
+    const pColors = new Float32Array(MAX_PARTICLES * 3);
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const r = Math.random() * 24;
+      const a = Math.random() * Math.PI * 2;
+      pPositions[i * 3] = Math.cos(a) * r;
+      pPositions[i * 3 + 1] = Math.random() * 16;
+      pPositions[i * 3 + 2] = Math.sin(a) * r;
+
+      const c = new THREE.Color().setHSL(0.05 + Math.random() * 0.55, 0.9, 0.6);
+      pColors[i * 3] = c.r;
+      pColors[i * 3 + 1] = c.g;
+      pColors[i * 3 + 2] = c.b;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute("position", new THREE.BufferAttribute(pPositions, 3));
+    pGeo.setAttribute("color", new THREE.BufferAttribute(pColors, 3));
+    const pMat = new THREE.PointsMaterial({
+      size: 0.24,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const particles = new THREE.Points(pGeo, pMat);
+    scene.add(particles);
+
+    // ---------- 自律AI群衆 (Boids風エージェント) ----------
+    const MAX_AGENTS = 400;
+    const agentGeo = new THREE.ConeGeometry(0.28, 0.95, 6);
+    agentGeo.rotateX(Math.PI / 2);
+    const agentMat = new THREE.MeshStandardMaterial({
+      color: 0xf472b6,
+      emissive: 0x9d174d,
+      emissiveIntensity: 0.35,
+      roughness: 0.3,
+      metalness: 0.5
+    });
+    const agentsMesh = new THREE.InstancedMesh(agentGeo, agentMat, MAX_AGENTS);
+    agentsMesh.castShadow = true;
+    scene.add(agentsMesh);
+
+    const agents = Array.from({ length: MAX_AGENTS }, (_, i) => {
+      const a = Math.random() * Math.PI * 2;
+      const r = 6 + Math.random() * 16;
+      return {
+        pos: new THREE.Vector3(Math.cos(a) * r, 3 + Math.random() * 7, Math.sin(a) * r),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 6),
+        phase: Math.random() * Math.PI * 2
+      };
+    });
+
+    // ---------- UI 要素と状態管理 ----------
+    const scaleEl = document.getElementById("scale");
+    const shadowEl = document.getElementById("shadow");
+    const lightEl = document.getElementById("lights");
+    const partEl = document.getElementById("particles");
+    const cubeEl = document.getElementById("cubes");
+    const agentEl = document.getElementById("agents");
+
+    const scaleVal = document.getElementById("scale-val");
+    const scaleHint = document.getElementById("scale-res-hint");
+    const shadowVal = document.getElementById("shadow-val");
+    const lightVal = document.getElementById("light-val");
+    const partVal = document.getElementById("part-val");
+    const cubeVal = document.getElementById("cube-val");
+    const agentVal = document.getElementById("agent-val");
+
+    const fpsVal = document.getElementById("fps-val");
+    const msVal = document.getElementById("ms-val");
+    const resVal = document.getElementById("res-val");
+
+    let resScale = 1.0;
+
+    function applyResolution() {
+      const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const effectiveDpr = baseDpr * resScale;
+      renderer.setPixelRatio(effectiveDpr);
+      renderer.setSize(innerWidth, innerHeight, false);
+      renderer.domElement.style.width = "100%";
+      renderer.domElement.style.height = "100%";
+      const w = Math.round(innerWidth * effectiveDpr);
+      const h = Math.round(innerHeight * effectiveDpr);
+      const txt = `${w} × ${h} px`;
+      resVal.textContent = txt;
+      scaleVal.textContent = `${resScale.toFixed(2)}x`;
+      scaleHint.textContent = `描画解像度: ${txt}`;
+    }
+
+    function applyShadow() {
+      const size = parseInt(shadowEl.value, 10);
+      shadowVal.textContent = String(size);
+      dirLight.shadow.mapSize.set(size, size);
+      if (dirLight.shadow.map) {
+        dirLight.shadow.map.dispose();
+        dirLight.shadow.map = null;
+      }
+    }
+
+    function applyLights() {
+      const n = parseInt(lightEl.value, 10);
+      lightVal.textContent = String(n);
+      dynamicLights.forEach((item, idx) => {
+        item.light.visible = idx < n;
+        item.orb.visible = idx < n;
+      });
+    }
+
+    function applyParticles() {
+      const n = parseInt(partEl.value, 10);
+      partVal.textContent = String(n);
+      pGeo.setDrawRange(0, n);
+    }
+
+    function applyCubes() {
+      const n = parseInt(cubeEl.value, 10);
+      cubeVal.textContent = String(n);
+      cubes.count = n;
+    }
+
+    function applyAgents() {
+      const n = parseInt(agentEl.value, 10);
+      agentVal.textContent = String(n);
+      agentsMesh.count = n;
+    }
+
+    function triggerBlast() {
+      shockTime = 0;
+      const active = cubes.count;
+      for (let i = 0; i < active; i++) {
+        const dir = cubePos[i].clone();
+        dir.y = 0.2;
+        if (dir.lengthSq() < 0.001) dir.set(1, 0.2, 0);
+        dir.normalize();
+        const power = 12 + Math.random() * 18;
+        cubeVel[i].addScaledVector(dir, power);
+        cubeVel[i].y += 8 + Math.random() * 14;
+      }
+    }
+
+    // イベント登録
+    scaleEl.addEventListener("input", () => { resScale = parseFloat(scaleEl.value); applyResolution(); });
+    shadowEl.addEventListener("change", applyShadow);
+    lightEl.addEventListener("input", applyLights);
+    partEl.addEventListener("input", applyParticles);
+    cubeEl.addEventListener("input", applyCubes);
+    agentEl.addEventListener("input", applyAgents);
+
+    document.getElementById("blast").addEventListener("click", triggerBlast);
+    document.getElementById("reset-cam").addEventListener("click", () => {
+      camera.position.set(16, 12, 18);
+      controls.target.set(0, 2, 0);
+      controls.update();
+    });
+    const autoBtn = document.getElementById("toggle-auto");
+    autoBtn.addEventListener("click", () => {
+      controls.autoRotate = !controls.autoRotate;
+      autoBtn.textContent = `自動回転: ${controls.autoRotate ? "ON" : "OFF"}`;
+    });
+    document.getElementById("reset-all").addEventListener("click", () => {
+      scaleEl.value = "1.0"; resScale = 1.0; applyResolution();
+      shadowEl.value = "2048"; applyShadow();
+      lightEl.value = "6"; applyLights();
+      partEl.value = "5000"; applyParticles();
+      cubeEl.value = "160"; applyCubes();
+      agentEl.value = "80"; applyAgents();
+    });
+    document.getElementById("nuke").addEventListener("click", () => {
+      const ok = confirm("超高解像度 (4.00x) を含む全負荷設定を最大値にして大爆発させます。\nブラウザが一時的に非常に重くなる場合があります。実行しますか？");
+      if (!ok) return;
+      scaleEl.value = "4.0"; resScale = 4.0; applyResolution();
+      shadowEl.value = "4096"; applyShadow();
+      lightEl.value = String(MAX_LIGHTS); applyLights();
+      partEl.value = String(MAX_PARTICLES); applyParticles();
+      cubeEl.value = String(MAX_CUBES); applyCubes();
+      agentEl.value = String(MAX_AGENTS); applyAgents();
+      triggerBlast();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT") {
+        e.preventDefault();
+        triggerBlast();
+      }
+    });
+    window.addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      applyResolution();
+    });
+
+    // 初期適用
+    applyResolution();
+    applyShadow();
+    applyLights();
+    applyParticles();
+    applyCubes();
+    applyAgents();
+
+    // ---------- フレームタイムグラフ ----------
+    const graphCanvas = document.getElementById("graph");
+    const gCtx = graphCanvas.getContext("2d");
+    const frameHistory = new Array(80).fill(16.6);
+
+    function drawGraph(latestMs) {
+      frameHistory.push(latestMs);
+      if (frameHistory.length > 80) frameHistory.shift();
+
+      const w = graphCanvas.width;
+      const h = graphCanvas.height;
+      gCtx.clearRect(0, 0, w, h);
+
+      // 16.6ms (60fps) と 33.3ms (30fps) のガイド線
+      const maxMs = 66.7;
+      gCtx.strokeStyle = "rgba(74, 222, 128, 0.25)";
+      gCtx.beginPath();
+      const y60 = h - (16.6 / maxMs) * h;
+      gCtx.moveTo(0, y60); gCtx.lineTo(w, y60);
+      gCtx.stroke();
+
+      gCtx.strokeStyle = "rgba(250, 204, 21, 0.25)";
+      gCtx.beginPath();
+      const y30 = h - (33.3 / maxMs) * h;
+      gCtx.moveTo(0, y30); gCtx.lineTo(w, y30);
+      gCtx.stroke();
+
+      // 折れ線
+      gCtx.strokeStyle = latestMs <= 18 ? "#4ade80" : latestMs <= 34 ? "#facc15" : "#f87171";
+      gCtx.lineWidth = 1.6;
+      gCtx.beginPath();
+      for (let i = 0; i < frameHistory.length; i++) {
+        const x = (i / (frameHistory.length - 1)) * w;
+        const clamped = Math.min(frameHistory[i], maxMs);
+        const y = h - (clamped / maxMs) * (h - 4) - 2;
+        if (i === 0) gCtx.moveTo(x, y);
+        else gCtx.lineTo(x, y);
+      }
+      gCtx.stroke();
+    }
+
+    // ---------- メインループ ----------
+    const dummy = new THREE.Object3D();
+    const lookTarget = new THREE.Vector3();
+    let prev = performance.now();
+    let frames = 0;
+    let lastFpsTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const rawMs = now - prev;
+      const dt = Math.min(rawMs / 1000, 0.05);
+      prev = now;
+
+      // 中央コア回転
+      coreMesh.rotation.x += dt * 0.45;
+      coreMesh.rotation.y += dt * 0.72;
+
+      // 衝撃波リング更新
+      if (shockTime >= 0) {
+        shockTime += dt;
+        const s = 1 + shockTime * 28;
+        shockRing.scale.set(s, s, 1);
+        ringMat.opacity = Math.max(0, 1 - shockTime * 1.1);
+        if (shockTime > 1.0) shockTime = -1;
+      }
+
+      // 動的ライト移動
+      const activeLights = parseInt(lightEl.value, 10);
+      for (let i = 0; i < activeLights; i++) {
+        const item = dynamicLights[i];
+        item.angle += item.speed * dt;
+        const x = Math.cos(item.angle) * item.radius;
+        const z = Math.sin(item.angle) * item.radius;
+        const y = item.height + Math.sin(now * 0.002 + i) * 1.4;
+        item.light.position.set(x, y, z);
+        item.orb.position.set(x, y, z);
+      }
+
+      // 物理キューブ更新
+      const activeCubes = cubes.count;
+      for (let i = 0; i < activeCubes; i++) {
+        const p = cubePos[i];
+        const v = cubeVel[i];
+        v.y -= 15.0 * dt;
+        p.addScaledVector(v, dt);
+
+        if (p.y < 0.375) {
+          p.y = 0.375;
+          v.y *= -0.62;
+          v.x *= 0.92;
+          v.z *= 0.92;
+        }
+        // 外壁バウンド
+        const dist = Math.hypot(p.x, p.z);
+        if (dist > 28) {
+          const inv = 28 / dist;
+          p.x *= inv;
+          p.z *= inv;
+          v.x *= -0.65;
+          v.z *= -0.65;
+        }
+
+        cubeRot[i].x += dt * (0.4 + Math.abs(v.y) * 0.15);
+        cubeRot[i].y += dt * (0.5 + Math.abs(v.x) * 0.15);
+        dummy.position.copy(p);
+        dummy.rotation.set(cubeRot[i].x, cubeRot[i].y, cubeRot[i].z);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        cubes.setMatrixAt(i, dummy.matrix);
+      }
+      cubes.instanceMatrix.needsUpdate = true;
+
+      // パーティクル旋回
+      particles.rotation.y += dt * 0.12;
+
+      // 自律AI群衆 (中心への緩やかな引力 + 旋回 + 上下ゆらぎ)
+      const activeAgents = agentsMesh.count;
+      for (let i = 0; i < activeAgents; i++) {
+        const ag = agents[i];
+        const toCenterX = -ag.pos.x;
+        const toCenterZ = -ag.pos.z;
+        const d = Math.hypot(toCenterX, toCenterZ) + 0.001;
+
+        // 旋回力 + 距離維持
+        const desiredR = 11 + Math.sin(now * 0.0005 + ag.phase) * 5;
+        const pull = (d - desiredR) * 0.35;
+        ag.vel.x += ((toCenterX / d) * pull - (toCenterZ / d) * 3.8) * dt;
+        ag.vel.z += ((toCenterZ / d) * pull + (toCenterX / d) * 3.8) * dt;
+        ag.vel.y += Math.sin(now * 0.002 + ag.phase) * 2.5 * dt;
+
+        // 速度制限
+        const speed = ag.vel.length();
+        const maxSpd = 9.5;
+        if (speed > maxSpd) ag.vel.multiplyScalar(maxSpd / speed);
+
+        ag.pos.addScaledVector(ag.vel, dt);
+        if (ag.pos.y < 1.2) ag.pos.y = 1.2;
+        if (ag.pos.y > 14) ag.pos.y = 14;
+
+        dummy.position.copy(ag.pos);
+        lookTarget.copy(ag.pos).add(ag.vel);
+        dummy.lookAt(lookTarget);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        agentsMesh.setMatrixAt(i, dummy.matrix);
+      }
+      agentsMesh.instanceMatrix.needsUpdate = true;
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      // HUD 更新
+      frames++;
+      drawGraph(rawMs);
+      if (now - lastFpsTime >= 400) {
+        const fps = Math.round((frames * 1000) / (now - lastFpsTime));
+        fpsVal.textContent = String(fps);
+        fpsVal.className = fps >= 55 ? "good" : fps >= 30 ? "warn" : "bad";
+        msVal.textContent = `${rawMs.toFixed(1)} ms`;
+        frames = 0;
+        lastFpsTime = now;
+      }
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
